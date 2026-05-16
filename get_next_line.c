@@ -12,11 +12,37 @@
 
 #include "get_next_line.h"
 
+static int	read_buffer(int fd, char *buffer, char **stash)
+{
+	int		bytes_read;
+	char	*tmp;
+
+	bytes_read = read(fd, buffer, BUFFER_SIZE);
+	if (bytes_read < 0)
+	{
+		free(buffer);
+		free(*stash);
+		*stash = NULL;
+		return (-1);
+	}
+	buffer[bytes_read] = '\0';
+	tmp = ft_strjoin(*stash, buffer);
+	if (!tmp)
+	{
+		free(buffer);
+		free(*stash);
+		*stash = NULL;
+		return (-1);
+	}
+	free(*stash);
+	*stash = tmp;
+	return (bytes_read);
+}
+
 static char	*read_and_store(int fd, char *stash)
 {
 	char	*buffer;
 	int		bytes_read;
-	char	*tmp;
 
 	buffer = malloc(BUFFER_SIZE + 1);
 	if (!buffer)
@@ -24,17 +50,9 @@ static char	*read_and_store(int fd, char *stash)
 	bytes_read = 1;
 	while (bytes_read > 0 && !ft_strchr(stash, '\n'))
 	{
-		bytes_read = read(fd, buffer, BUFFER_SIZE);
+		bytes_read = read_buffer(fd, buffer, &stash);
 		if (bytes_read < 0)
-		{
-			free(buffer);
-			free(stash);
 			return (NULL);
-		}
-		buffer[bytes_read] = '\0';
-		tmp = ft_strjoin(stash, buffer);
-		free(stash);
-		stash = tmp;
 	}
 	free(buffer);
 	return (stash);
@@ -78,11 +96,21 @@ char	*get_next_line(int fd)
 	char		*line;
 
 	if (fd < 0 || BUFFER_SIZE <= 0)
+	{
+		free(stash);
+		stash = NULL;
 		return (NULL);
+	}
 	stash = read_and_store(fd, stash);
 	if (!stash)
 		return (NULL);
 	line = get_line(stash);
+	if (!line)
+	{
+		free(stash);
+		stash = NULL;
+		return (NULL);
+	}
 	stash = clean_stash(stash);
 	return (line);
 }
